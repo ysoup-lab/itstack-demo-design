@@ -1,77 +1,49 @@
 package org.itstack.demo.design.cuisine.impl;
 
-import org.itstack.demo.design.RedisUtils;
-import org.itstack.demo.design.matter.EGM;
-import org.itstack.demo.design.matter.IIR;
 import org.itstack.demo.design.CacheService;
+import org.itstack.demo.design.RedisContext;
+import org.itstack.demo.design.strategy.RedisStrategy;
+import org.itstack.demo.design.strategy.impl.EGMImplStrategy;
+import org.itstack.demo.design.strategy.impl.IIRImplStrategy;
+import org.itstack.demo.design.strategy.impl.RedisUtilsStrategy;
+import org.itstack.demo.design.strategy.impl.RedisClusterStrategy;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 public class CacheServiceImpl implements CacheService {
 
-    private RedisUtils redisUtils = new RedisUtils();
+    private static final Map<Integer, RedisStrategy> STRATEGY_MAP = new HashMap<>();
 
-    private EGM egm = new EGM();
+    static {
+        STRATEGY_MAP.put(1, new EGMImplStrategy());
+        STRATEGY_MAP.put(2, new IIRImplStrategy());
+        STRATEGY_MAP.put(3, new RedisUtilsStrategy()); // 默认实现
+        STRATEGY_MAP.put(4, new RedisClusterStrategy()); // Redis集群实现
+    }
 
-    private IIR iir = new IIR();
-
+    @Override
     public String get(String key, int redisType) {
-
-        if (1 == redisType) {
-            return egm.gain(key);
-        }
-
-        if (2 == redisType) {
-            return iir.get(key);
-        }
-
-        return redisUtils.get(key);
+        RedisContext context = new RedisContext(STRATEGY_MAP.getOrDefault(redisType, STRATEGY_MAP.get(3)));
+        return context.get(key);
     }
 
+    @Override
     public void set(String key, String value, int redisType) {
-
-        if (1 == redisType) {
-            egm.set(key, value);
-            return;
-        }
-
-        if (2 == redisType) {
-            iir.set(key, value);
-            return;
-        }
-
-        redisUtils.set(key, value);
+        RedisContext context = new RedisContext(STRATEGY_MAP.getOrDefault(redisType, STRATEGY_MAP.get(3)));
+        context.set(key, value);
     }
 
+    @Override
     public void set(String key, String value, long timeout, TimeUnit timeUnit, int redisType) {
-
-        if (1 == redisType) {
-            egm.setEx(key, value, timeout, timeUnit);
-            return;
-        }
-
-        if (2 == redisType) {
-            iir.setExpire(key, value, timeout, timeUnit);
-            return;
-        }
-
-        redisUtils.set(key, value, timeout, timeUnit);
+        RedisContext context = new RedisContext(STRATEGY_MAP.getOrDefault(redisType, STRATEGY_MAP.get(3)));
+        context.set(key, value, timeout, timeUnit);
     }
 
+    @Override
     public void del(String key, int redisType) {
-
-        if (1 == redisType) {
-            egm.delete(key);
-            return;
-        }
-
-        if (2 == redisType) {
-            iir.del(key);
-            return;
-        }
-
-        redisUtils.del(key);
+        RedisContext context = new RedisContext(STRATEGY_MAP.getOrDefault(redisType, STRATEGY_MAP.get(3)));
+        context.del(key);
     }
-
-
 }
